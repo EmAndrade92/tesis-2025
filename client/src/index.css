@@ -1,0 +1,538 @@
+@import "tailwindcss";
+
+/* Paleta y variables */
+:root {
+  --bg: #0f172a;
+  --card: #111827;
+  --muted: #94a3b8;
+  --text: #e5e7eb;
+  --brand: #6366f1;
+  --brand-700: #4f46e5;
+  --ring: rgba(99, 102, 241, 0.4);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Fondo general + tipografía */
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: radial-gradient(1200px 800px at 20% -10%, #1f2937 0, #0f172a 60%);
+  color: var(--text);
+}
+
+/* ---------------- LOGIN (auth) ---------------- */
+
+.auth-wrap {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+  border-radius: 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  padding: 28px;
+}
+
+.auth-card h1 {
+  margin: 0 0 16px;
+  font-size: 24px;
+  letter-spacing: 0.2px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.auth-field label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.auth-input{
+  width:100%;
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid #d1d5db;   /* gris suave */
+  background:#ffffff;         /* fondo blanco */
+  color:#111827;              /* texto oscuro */
+  outline:none;
+  transition:.2s border,.2s box-shadow,.2s transform;
+}
+.auth-input:focus{
+  border-color:#6366f1;
+  box-shadow:0 0 0 3px rgba(99,102,241,.25);
+}
+
+
+.auth-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--ring);
+}
+
+.auth-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: linear-gradient(90deg, var(--brand), var(--brand-700));
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.06s, filter 0.2s, box-shadow 0.2s;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
+}
+
+.auth-btn:active {
+  transform: translateY(1px) scale(0.997);
+}
+
+.auth-btn:disabled {
+  filter: grayscale(0.6);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-error {
+  color: #fca5a5;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.auth-success {
+  color: #86efac;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.auth-footer {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.auth-link {
+  color: #c7d2fe;
+  text-decoration: none;
+  border-bottom: 1px dotted transparent;
+}
+
+.auth-link:hover {
+  border-color: #c7d2fe;
+}
+
+/* ---------------- LAYOUT CON SIDEBAR (app-*) ---------------- */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  /* sin background acá, que use el del body */
+}
+
+/* Lateral */
+.app-sidebar {
+  width: 260px;
+  padding: 24px 20px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(148, 163, 184, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.app-logo {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+/* Links */
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-nav a {
+  display: block;
+  padding: 6px 4px;
+  color: #9ca3af;
+  text-decoration: none;
+  font-size: 0.95rem;
+  border-radius: 6px;
+  transition: background 0.2s, color 0.2s, transform 0.1s;
+}
+
+.app-nav a:hover {
+  background: rgba(148, 163, 184, 0.12);
+  color: #e5e7eb;
+  transform: translateX(2px);
+}
+
+.app-nav a.active {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #f9fafb;
+}
+
+/* Usuario abajo */
+.app-user {
+  margin-top: auto;
+  font-size: 0.9rem;
+  color: #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-user-name {
+  font-weight: 500;
+}
+
+/* Botón salir */
+.app-logout-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: none;
+  background: #f97373;
+  color: white;
+  cursor: pointer;
+  font-size: 0.85rem;
+  align-self: flex-start;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.app-logout-btn:hover {
+  background: #ef4444;
+  transform: translateY(-1px);
+}
+
+/* Zona principal */
+.app-main {
+  flex: 1;
+  padding: 32px 40px;
+  color: #f9fafb;
+}
+
+/* 🎨 TEMA CLARO PARA LA APP */
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f3f4f6;          /* gris muy clarito */
+  color: #111827;               /* texto gris oscuro */
+}
+
+/* Layout principal */
+/* Layout general */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background: #f5f5fb;
+  color: #111827;
+}
+
+.app-sidebar {
+  width: 260px;
+  padding: 24px 20px;
+  border-right: 1px solid #e5e7eb;
+  background: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.app-logo {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+/* NAV principal */
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: #4b5563;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.app-nav a:hover {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.app-nav a.active {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+/* Grupos (Encuestas / Usuarios) */
+.app-group {
+  margin-top: 10px;
+}
+
+.app-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+  margin: 6px 0 4px;
+}
+
+.app-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 18px; /* pequeña indentación */
+}
+
+/* Iconitos */
+.app-nav-icon {
+  font-size: 1rem;
+}
+
+/* Usuario + botón salir */
+.app-user {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.app-user-name {
+  color: #4b5563;
+}
+
+.app-logout-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #fee2e2;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.app-logout-btn:hover {
+  background: #fecaca;
+}
+
+/* Contenido principal */
+.app-main {
+  flex: 1;
+  padding: 32px 48px;
+  background: #ffffff;
+}
+
+
+
+/* --- Admin usuarios --- */
+
+.admin-users {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.admin-users__header h1 {
+  font-size: 24px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: #0f172a;  /* texto bien oscuro */
+}
+
+.admin-users__header p {
+  margin: 0 0 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+
+.admin-users__header p {
+  margin: 0 0 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.admin-users__card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  padding: 16px 20px;
+}
+
+.admin-users__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-users__table th,
+.admin-users__table td {
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.admin-users__table thead th {
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 600;
+  color: #475569;
+}
+
+.admin-users__table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+/* badges */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.badge--ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.badge--pending {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* botón aprobar */
+.btn-approve {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #4f46e5;
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-approve:hover {
+  background: #4338ca;
+}
+
+.admin-users__error {
+  color: #b91c1c;
+}
+
+.survey-card {
+  display: block;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+  text-decoration: none;
+  color: #0f172a;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  margin-bottom: 12px;
+}
+
+.survey-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.1);
+}
+
+/* ----- Encuestas: detalle y formulario ----- */
+.survey-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.survey-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.survey-label {
+  font-weight: 500;
+  color: #111827;
+}
+
+.survey-required {
+  color: #ef4444;
+  margin-left: 4px;
+}
+
+.survey-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.95rem;
+  outline: none;
+  transition: 0.15s border, 0.15s box-shadow;
+}
+
+.survey-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.form-error {
+  color: #b91c1c;
+  font-size: 0.9rem;
+}
+
+.form-success {
+  color: #166534;
+  font-size: 0.9rem;
+}
+
+.app-section-label {
+  margin-top: 24px;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+.app-nav-link {
+  display: block;
+  padding: 6px 0;
+  color: #4b5563;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.app-nav-link.active {
+  color: #111827;
+  font-weight: 600;
+}

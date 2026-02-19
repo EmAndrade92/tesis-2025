@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+db.sqlite3
+media/
+staticfiles/
+client/node_modules/
+client/dist/
+client/.env
+.vscode/
+.DS_Store
+Thumbs.db
+imports/
+node_modules/

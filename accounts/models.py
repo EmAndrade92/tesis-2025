@@ -36,7 +36,7 @@ class Seccion(models.Model):
         unique_together = ("departamento", "nombre")
 
     def __str__(self):
-        return f"{self.departamento} - {self.nombre}"
+        return self.nombre
 
 
 
@@ -49,19 +49,11 @@ class Nomina(models.Model):
     fecha_ingreso = models.DateField(null=True, blank=True)
 
     departamento = models.ForeignKey(
-        Departamento,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="nominas"
-    )
+        Departamento, on_delete=models.PROTECT)
+        
 
     seccion = models.ForeignKey(
-        Seccion,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="nominas"
-    )
+        Seccion, on_delete=models.PROTECT)
 
     rol = models.ForeignKey(
         Rol,

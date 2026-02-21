@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -23,6 +24,16 @@ class RolAdmin(admin.ModelAdmin):
     list_display = ("id_rol", "nombre_rol")
     search_fields = ("nombre_rol",)
 
+# ----------------------------------------------------------------------
+# SECCIONES
+# ----------------------------------------------------------------------
+
+@admin.register(Seccion)
+class SeccionAdmin(admin.ModelAdmin):
+    list_display = ("id", "nombre", "departamento", "activo")
+    search_fields = ("nombre", "departamento__nombre")
+    list_filter = ("departamento",)
+
 
 # ----------------------------------------------------------------------
 # DEPARTAMENTOS Y SECCIONES
@@ -39,13 +50,59 @@ class DepartamentoAdmin(admin.ModelAdmin):
     search_fields = ("nombre",)
     inlines = [SeccionInline]
 
+
+# ----------------------------------------------------------------------
+# FORM ADMIN NOMINA (FILTRO DE SECCIONES POR DEPARTAMENTO)
+# ----------------------------------------------------------------------
+
+class NominaAdminForm(forms.ModelForm):
+    class Meta:
+        model = Nomina
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # 🔹 Si el usuario ya eligió un departamento
+        if 'departamento' in self.data:
+            try:
+                depto_id = int(self.data.get('departamento'))
+                self.fields['seccion'].queryset = Seccion.objects.filter(
+                    departamento_id=depto_id
+                )
+            except (ValueError, TypeError):
+                self.fields['seccion'].queryset = Seccion.objects.none()
+
+        # 🔹 Si estamos editando un registro existente
+        elif self.instance.pk and self.instance.departamento:
+            self.fields['seccion'].queryset = Seccion.objects.filter(
+                departamento=self.instance.departamento
+            )
+
+        # 🔹 Si no hay nada seleccionado todavía
+        else:
+            self.fields['seccion'].queryset = Seccion.objects.none()
+
+
 # ----------------------------------------------------------------------
 # NOMINA
 # ----------------------------------------------------------------------
-
 @admin.register(Nomina)
 class NominaAdmin(admin.ModelAdmin):
-    list_display = ("id_nomina", "apellido", "nombre", "fecha_ingreso", "departamento")
+    form = NominaAdminForm
+
+    autocomplete_fields = ("departamento", "seccion", "rol")
+
+    list_display = (
+        "id_nomina",
+        "apellido",
+        "nombre",
+        "departamento",
+        "seccion",
+        "rol",
+        "fecha_ingreso",
+        "activo",
+    )
     search_fields = ("apellido", "nombre")
     list_filter = ("departamento",)
 

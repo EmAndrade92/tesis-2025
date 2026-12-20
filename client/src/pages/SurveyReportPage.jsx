@@ -32,9 +32,9 @@ export default function SurveyReportPage() {
     setLoading(true);
     try {
       const [surveyRes, questionsRes, answersRes] = await Promise.all([
-        api.get(`surveys/surveys/${id}/`),
-        api.get("surveys/questions/"),
-        api.get("surveys/answers/"),
+        api.get(`surveys/${id}/`),
+        api.get("questions/"),
+        api.get("answers/"),
       ]);
 
       const surveyData = surveyRes.data;

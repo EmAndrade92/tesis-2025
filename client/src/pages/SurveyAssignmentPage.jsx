@@ -6,10 +6,15 @@ import { useAuth } from '../context/AuthContext';
 // Importamos las funciones API necesarias
 // Asumiendo que accounts.api.js existe y exporta estas funciones
 import { getRoles, getDepartamentos, getUsersList } from '../api/accounts.api'; 
+import AsignarUsuariosPanel from "../components/AsignarUsuariosPanel";
 
 export default function SurveyAssignmentPage() {
     const { id: surveyId } = useParams();
     const { user } = useAuth();
+    
+    console.log("USER COMPLETO:", user);
+   
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     
@@ -24,7 +29,10 @@ export default function SurveyAssignmentPage() {
     });
     const [saving, setSaving] = useState(false);
 
-    const IsAdminOrManager= user?.rol?.toLowerCase() === "admin" || user?.is_superuser;
+        const IsAdminOrManager =
+        (user?.rol || "").toLowerCase().startsWith("admin") ||
+        user?.isSuperuser === true ||
+        user?.is_superuser === true;
 
     // --- FUNCIÓN CENTRAL DE CARGA (usamos useCallback para optimizar) ---
     // Mover la lógica de carga fuera del useEffect
@@ -37,8 +45,12 @@ export default function SurveyAssignmentPage() {
             const [rolesRes, deptosRes, assignmentsRes] = await Promise.all([
                 getRoles(),
                 getDepartamentos(),
-                api.get(`surveys/assignments/?survey_id=${surveyId}`),
+                api.get(`assignments/?survey_id=${surveyId}`),
             ]);
+
+            console.log("ROLES:", rolesRes.data);
+            console.log("DEPARTAMENTOS:", deptosRes.data);
+            console.log("ASSIGNMENTS:", assignmentsRes.data);
 
             setRoles(rolesRes.data);
             setDepartamentos(deptosRes.data);
@@ -98,7 +110,7 @@ export default function SurveyAssignmentPage() {
         
 
         try {
-            await api.post('surveys/assignments/', payload);
+            await api.post('assignments/', payload);
             setAssignmentTarget(prev => ({ ...prev, id: '' })); // Limpiar solo el ID seleccionado
             await loadData(); // ⭐ LLAMADA REUTILIZADA
             // Mostrar un mensaje de éxito si es necesario
@@ -118,7 +130,7 @@ export default function SurveyAssignmentPage() {
     const handleDeleteAssignment = async (id) => {
         if (!window.confirm("¿Seguro que deseas eliminar esta asignación?")) return;
          try {
-             await api.delete(`surveys/assignments/${id}/`);
+             await api.delete(`assignments/${id}/`);
              setAssignments(prev => prev.filter(a => a.id !== id));
          } catch (e) {
              setError("Error al eliminar la asignación.");
@@ -141,23 +153,22 @@ export default function SurveyAssignmentPage() {
         if (assignment.assigned_user_data) return `USUARIO: ${assignment.assigned_user_data.username}`;
         return "Objetivo Desconocido";
     };
-
-    return (
-        <div style={{ maxWidth: 800, margin: "2rem auto", padding: "0 1rem" }}>
+      return (
+        <div style={{ maxWidth: 1000, margin: "2rem auto", padding: "0 1rem" }}>
             <h1 style={{ fontSize: "1.8rem", marginBottom: 8 }}>Administrar Asignaciones</h1>
             <p style={{ marginBottom: 24, color: "#4b5563" }}>
-                Encuesta ID {surveyId}. Selecciona a quién estará disponible la encuesta. 
+                Encuesta ID {surveyId}. Selecciona a quién estará disponible la encuesta.
                 Si no hay asignaciones, estará disponible para todos los usuarios.
             </p>
 
             {error && <div style={{ marginBottom: 12, color: "#dc2626", padding: 12, border: '1px solid #dc2626', background: '#fee2e2', borderRadius: 4 }}>{error}</div>}
 
-            {/* --- Formulario de Nueva Asignación --- */}
+            {/* --- Formulario de Nueva Asignación (por rol o departamento) --- */}
             <form onSubmit={handleCreateAssignment} style={{ padding: 16, border: '1px solid #3b82f6', borderRadius: 8, marginBottom: 32, background: '#f0f4ff' }}>
                 <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#111827", marginBottom: 12 }}>Crear Nueva Asignación</h2>
-                
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    
+
                     {/* Selector de Tipo de Asignación */}
                     <div className="auth-field">
                         <label>Asignar por</label>
@@ -169,7 +180,6 @@ export default function SurveyAssignmentPage() {
                         >
                             <option value="rol">Rol</option>
                             <option value="departamento">Departamento</option>
-                            {/* <option value="user">Usuario Individual (Avanzado)</option> */}
                         </select>
                     </div>
 
@@ -187,17 +197,14 @@ export default function SurveyAssignmentPage() {
                         >
                             <option value="">-- Seleccionar ID --</option>
                             {assignmentTarget.type === 'rol' && roles.map(r => (
-                                // Asegúrate de que el key y el value son correctos según tu API
                                 <option key={r.id_rol} value={r.id_rol}>{r.nombre_rol}</option>
                             ))}
                             {assignmentTarget.type === 'departamento' && departamentos.map(d => (
-                                // Asegúrate de que el key y el value son correctos según tu API
                                 <option key={d.id_departamento} value={d.id_departamento}>{d.nombre_area}</option>
                             ))}
-                            {/* Si habilitas la asignación por usuario, cargarías la lista de usuarios aquí */}
                         </select>
                     </div>
-                    
+
                     <button
                         className="auth-btn"
                         type="submit"
@@ -208,12 +215,21 @@ export default function SurveyAssignmentPage() {
                     </button>
                 </div>
             </form>
-            
+
+            {/* --- Asignar a usuarios individuales (nómina con filtros) --- */}
+            <AsignarUsuariosPanel
+                surveyId={surveyId}
+                asignaciones={assignments}
+                onAsignado={loadData}
+            />
+
             {/* --- Lista de Asignaciones Actuales --- */}
-            <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#111827", marginBottom: 12 }}>Asignaciones Existentes ({assignments.length})</h2>
-            
+            <h2 style={{ fontSize: "1.2rem", fontWeight: 600, color: "#111827", margin: "32px 0 12px" }}>
+                Asignaciones Existentes ({assignments.length})
+            </h2>
+
             {assignments.length === 0 && (
-                 <p style={{ color: "#4b5563" }}>Esta encuesta no tiene asignaciones. Estará disponible para todos los usuarios.</p>
+                <p style={{ color: "#4b5563" }}>Esta encuesta no tiene asignaciones. Estará disponible para todos los usuarios.</p>
             )}
 
             <ul style={{ listStyle: 'none', padding: 0 }}>
@@ -222,12 +238,12 @@ export default function SurveyAssignmentPage() {
                         <span style={{ color: '#1f2937', fontWeight: 500 }}>
                             {getTargetText(a)}
                         </span>
-                        <button 
-                            onClick={() => handleDeleteAssignment(a.id)} 
-                            style={{ 
-                                background: 'transparent', 
-                                color: '#dc2626', 
-                                border: 'none', 
+                        <button
+                            onClick={() => handleDeleteAssignment(a.id)}
+                            style={{
+                                background: 'transparent',
+                                color: '#dc2626',
+                                border: 'none',
                                 cursor: 'pointer',
                                 fontSize: 13,
                                 padding: 5
@@ -240,4 +256,4 @@ export default function SurveyAssignmentPage() {
             </ul>
         </div>
     );
-}
+}       

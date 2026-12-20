@@ -1,7 +1,7 @@
 # surveys/serializer.py
 from rest_framework import serializers
 # 💡 Importamos los modelos de surveys
-from .models import Survey, Question, Answer, SurveyAssignment 
+from .models import Survey, Question, Answer, SurveyAssignment, SurveyRecipient
 # 💡 Importamos los modelos de accounts necesarios para las FKs
 from accounts.models import Rol, Departamento, User 
 
@@ -60,13 +60,15 @@ class SurveyAssignmentSerializer(serializers.ModelSerializer):
     assigned_departamento_data = DepartamentoAssignmentSerializer(source='assigned_departamento', read_only=True)
     
     # Usamos la ID de la encuesta como campo de solo lectura (lo enviaremos en la vista/ruta anidada)
-    survey_id = serializers.PrimaryKeyRelatedField(source='survey', read_only=True)
+    survey = serializers.PrimaryKeyRelatedField(
+    queryset=Survey.objects.all()
+)
 
     class Meta:
         model = SurveyAssignment
         fields = [
             'id', 
-            'survey_id', 
+            'survey', 
             # Campos FK para lectura y escritura (escribimos la ID)
             'assigned_user', 
             'assigned_rol', 
@@ -110,15 +112,16 @@ class SurveyAssignmentSerializer(serializers.ModelSerializer):
 # -----------------------------------------------------
 
 class SurveySerializer(serializers.ModelSerializer):
-    # Añadimos el campo anidado para mostrar todas las asignaciones de la encuesta
-    # Usamos related_name='assignments' definido en surveys/models.py
     assignments = SurveyAssignmentSerializer(many=True, read_only=True)
     owner_username = serializers.CharField(source='owner.username', read_only=True)
-    
+
     class Meta:
         model = Survey
         fields = ["id", "title", "description", "owner", "owner_username", "created_at", "status", "assignments"]
 
+        extra_kwargs = {
+            "owner": {"read_only": True}
+        }
 
 class QuestionSerializer(serializers.ModelSerializer):
     # ... (mantenemos el código de QuestionSerializer y AnswerSerializer sin cambios aquí) ...
@@ -161,3 +164,36 @@ class AnswerSerializer(serializers.ModelSerializer):
         model = Answer
         fields = ["id", "question", "user", "response", "question_type"] 
         extra_kwargs = {"user": {"required": False}}
+
+class SurveyRecipientSerializer(serializers.ModelSerializer):
+    survey_title = serializers.CharField(source="survey.title", read_only=True)
+    survey_active = serializers.BooleanField(source="survey.status", read_only=True)
+    usuario_nombre = serializers.SerializerMethodField()
+    departamento = serializers.SerializerMethodField()
+    seccion = serializers.SerializerMethodField()
+    rol = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SurveyRecipient
+        fields = "__all__"
+
+    def _biz(self, obj):
+        return getattr(obj.user, "biz", None)
+
+    def get_usuario_nombre(self, obj):
+        b = self._biz(obj)
+        if b:
+            return f"{b.nombre} {b.apellido}".strip()
+        return obj.user.username
+
+    def get_departamento(self, obj):
+        b = self._biz(obj)
+        return b.id_departamento.nombre_area if b and b.id_departamento else "-"
+
+    def get_seccion(self, obj):
+        b = self._biz(obj)
+        return b.id_seccion.nombre if b and b.id_seccion else "-"
+
+    def get_rol(self, obj):
+        b = self._biz(obj)
+        return b.id_rol.nombre_rol if b and b.id_rol else "-"

@@ -11,8 +11,8 @@ export default function AppLayout({ children }) {
     nav("/login");
   };
 
-  const IsAdminOrManager=
-    user?.rol === "admin" ||
+  const IsAdminOrManager =
+    (user?.rol || "").toLowerCase().startsWith("admin") ||
     user?.isSuperuser === true ||
     user?.is_superuser === true;
 
@@ -31,8 +31,13 @@ export default function AppLayout({ children }) {
           <div className="app-group">
             <div className="app-group-title">Encuestas</div>
             <div className="app-subnav">
-              <NavLink to="/surveys" end>
-                <span>Encuestas</span>
+                  {IsAdminOrManager && (
+                <NavLink to="/surveys" end>
+                  <span>Encuestas</span>
+                </NavLink>
+              )}
+              <NavLink to="/surveys/mine">
+                <span>Mis encuestas</span>
               </NavLink>
 
               {IsAdminOrManager&& (

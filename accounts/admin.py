@@ -24,19 +24,29 @@ class RolAdmin(admin.ModelAdmin):
     list_display = ("id_rol", "nombre_rol")
     search_fields = ("nombre_rol",)
 
+
 # ----------------------------------------------------------------------
 # SECCIONES
 # ----------------------------------------------------------------------
 
 @admin.register(Seccion)
 class SeccionAdmin(admin.ModelAdmin):
-    list_display = ("id", "nombre", "departamento", "activo")
-    search_fields = ("nombre", "departamento__nombre")
+    list_display = (
+        "id",
+        "nombre",
+        "departamento",
+    )
+
+    search_fields = (
+        "nombre",
+        "departamento__nombre_area",
+    )
+
     list_filter = ("departamento",)
 
 
 # ----------------------------------------------------------------------
-# DEPARTAMENTOS Y SECCIONES
+# DEPARTAMENTOS
 # ----------------------------------------------------------------------
 
 class SeccionInline(admin.TabularInline):
@@ -46,65 +56,46 @@ class SeccionInline(admin.TabularInline):
 
 @admin.register(Departamento)
 class DepartamentoAdmin(admin.ModelAdmin):
-    list_display = ("id_departamento", "nombre", "activo",)
-    search_fields = ("nombre",)
+    list_display = (
+        "id_departamento",
+        "nombre_area",
+    )
+
+    search_fields = ("nombre_area",)
+
     inlines = [SeccionInline]
 
 
 # ----------------------------------------------------------------------
-# FORM ADMIN NOMINA (FILTRO DE SECCIONES POR DEPARTAMENTO)
+# FORM ADMIN NOMINA
 # ----------------------------------------------------------------------
 
 class NominaAdminForm(forms.ModelForm):
+
     class Meta:
         model = Nomina
         fields = "__all__"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        # 🔹 Si el usuario ya eligió un departamento
-        if 'departamento' in self.data:
-            try:
-                depto_id = int(self.data.get('departamento'))
-                self.fields['seccion'].queryset = Seccion.objects.filter(
-                    departamento_id=depto_id
-                )
-            except (ValueError, TypeError):
-                self.fields['seccion'].queryset = Seccion.objects.none()
-
-        # 🔹 Si estamos editando un registro existente
-        elif self.instance.pk and self.instance.departamento:
-            self.fields['seccion'].queryset = Seccion.objects.filter(
-                departamento=self.instance.departamento
-            )
-
-        # 🔹 Si no hay nada seleccionado todavía
-        else:
-            self.fields['seccion'].queryset = Seccion.objects.none()
 
 
 # ----------------------------------------------------------------------
 # NOMINA
 # ----------------------------------------------------------------------
+
 @admin.register(Nomina)
 class NominaAdmin(admin.ModelAdmin):
     form = NominaAdminForm
-
-    autocomplete_fields = ("departamento", "seccion", "rol")
 
     list_display = (
         "id_nomina",
         "apellido",
         "nombre",
-        "departamento",
-        "seccion",
-        "rol",
         "fecha_ingreso",
-        "activo",
     )
-    search_fields = ("apellido", "nombre")
-    list_filter = ("departamento",)
+
+    search_fields = (
+        "apellido",
+        "nombre",
+    )
 
 
 # ----------------------------------------------------------------------
@@ -113,46 +104,61 @@ class NominaAdmin(admin.ModelAdmin):
 
 @admin.register(Usuario)
 class UsuarioAdmin(admin.ModelAdmin):
+
     list_display = (
+        "id_usuario",
         "user",
         "nombre",
         "apellido",
         "correo",
+        "documento",
         "id_rol",
         "id_departamento",
         "id_seccion",
         "is_approved",
     )
+
     search_fields = (
         "nombre",
         "apellido",
         "correo",
+        "documento",
         "user__username",
-        "user__email",
     )
+
     list_filter = (
         "is_approved",
         "id_rol",
         "id_departamento",
         "id_seccion",
     )
-    actions = ["aprobar_seleccionados", "desaprobar_seleccionados"]
 
-    def aprobar_seleccionados(self, request, queryset):
+    autocomplete_fields = (
+        "id_rol",
+        "id_departamento",
+        "id_seccion",
+    )
+
+    actions = [
+        "aprobar_usuarios",
+        "desaprobar_usuarios",
+    ]
+
+    def aprobar_usuarios(self, request, queryset):
         updated = queryset.update(is_approved=True)
         self.message_user(request, f"{updated} usuarios aprobados.")
 
-    aprobar_seleccionados.short_description = "Aprobar usuarios seleccionados"
+    aprobar_usuarios.short_description = "Aprobar usuarios seleccionados"
 
-    def desaprobar_seleccionados(self, request, queryset):
+    def desaprobar_usuarios(self, request, queryset):
         updated = queryset.update(is_approved=False)
-        self.message_user(request, f"{updated} usuarios des-aprobados.")
+        self.message_user(request, f"{updated} usuarios desaprobados.")
 
-    desaprobar_seleccionados.short_description = "Desaprobar usuarios seleccionados"
+    desaprobar_usuarios.short_description = "Desaprobar usuarios seleccionados"
 
 
 # ----------------------------------------------------------------------
-# USER DE DJANGO + INLINE DE USUARIO
+# INLINE USER DJANGO
 # ----------------------------------------------------------------------
 
 class UsuarioInline(admin.StackedInline):
@@ -165,28 +171,67 @@ class UsuarioInline(admin.StackedInline):
 class UserAdmin(BaseUserAdmin):
     inlines = (UsuarioInline,)
 
+    list_display = ("username", "email", "first_name", "last_name", "estado")
+    actions = ["activar_usuarios", "desactivar_usuarios"]
+
+    @admin.display(description="Estado", ordering="is_active")
+    def estado(self, obj):
+        return "▲ Activo" if obj.is_active else "▼ Inactivo"
+
+    @admin.action(description="Activar usuarios seleccionados")
+    def activar_usuarios(self, request, queryset):
+        n = queryset.update(is_active=True)
+        self.message_user(request, f"{n} usuarios activados.")
+
+    @admin.action(description="Desactivar usuarios seleccionados")
+    def desactivar_usuarios(self, request, queryset):
+        # Excluyo tu propio usuario para que no te quedes afuera
+        n = queryset.exclude(pk=request.user.pk).update(is_active=False)
+        self.message_user(request, f"{n} usuarios desactivados.")
+
 
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
 
 
 # ----------------------------------------------------------------------
-# LOGS, IMPORTS Y NOTIFICACIONES
+# ACTIVITY LOG
 # ----------------------------------------------------------------------
 
 @admin.register(ActivityLog)
 class ActivityLogAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "user", "action")
+
+    list_display = (
+        "created_at",
+        "user",
+        "action",
+    )
+
     list_filter = ("action",)
-    search_fields = ("action", "user__username")
-    readonly_fields = ("user", "action", "meta", "created_at")
+
+    search_fields = (
+        "action",
+        "user__username",
+    )
+
+    readonly_fields = (
+        "user",
+        "action",
+        "meta",
+        "created_at",
+    )
 
     def has_add_permission(self, request):
         return False
 
 
+# ----------------------------------------------------------------------
+# IMPORT JOB
+# ----------------------------------------------------------------------
+
 @admin.register(ImportJob)
 class ImportJobAdmin(admin.ModelAdmin):
+
     list_display = (
         "created_at",
         "creado_por",
@@ -196,26 +241,59 @@ class ImportJobAdmin(admin.ModelAdmin):
         "ok",
         "errores",
     )
+
     list_filter = ("estado",)
-    search_fields = ("creado_por__username",)
+
+    search_fields = (
+        "creado_por__username",
+    )
+
     readonly_fields = (
         "creado_por",
+        "estado",
         "total",
         "ok",
         "errores",
         "created_at",
-        "estado",
     )
 
 
+# ----------------------------------------------------------------------
+# IMPORT ROW
+# ----------------------------------------------------------------------
+
 @admin.register(ImportRow)
 class ImportRowAdmin(admin.ModelAdmin):
-    list_display = ("job", "estado")
+
+    list_display = (
+        "job",
+        "estado",
+    )
+
     list_filter = ("estado",)
 
 
+# ----------------------------------------------------------------------
+# NOTIFICATIONS
+# ----------------------------------------------------------------------
+
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
-    list_display = ("id", "kind", "user", "title", "is_read", "created_at")
-    list_filter = ("kind", "is_read")
-    search_fields = ("title", "message", "user__username", "user__email")
+
+    list_display = (
+        "id",
+        "user",
+        "title",
+        "is_read",
+        "created_at",
+    )
+
+    list_filter = (
+        "is_read",
+    )
+
+    search_fields = (
+        "title",
+        "message",
+        "user__username",
+    )

@@ -18,6 +18,7 @@ export default function SurveyDetailPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [done, setDone] = useState(false);
 
   const IsAdminOrManager=
     user?.rol === "admin" ||
@@ -60,7 +61,7 @@ export default function SurveyDetailPage() {
       try {
         const [surveyRes, questionsRes] = await Promise.all([
           getSurvey(id),
-          api.get("surveys/questions/"),
+          api.get(`surveys/${id}/questions/`),
         ]);
 
         setSurvey(surveyRes.data);
@@ -92,7 +93,7 @@ export default function SurveyDetailPage() {
   };
 
   // --- Envío del Formulario (sin cambios, ya corrige el payload a 'response') ---
-  const handleSubmit = async (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
@@ -102,37 +103,43 @@ export default function SurveyDetailPage() {
       return;
     }
 
-    const payloads = questions
-      .filter((q) => answers[q.id] !== undefined && answers[q.id] !== "" && answers[q.id] !== null)
-      .map((q) => ({
-        question: q.id,
-        user: user?.idUsuario,
-        response: answers[q.id],
-      }));
-
-    if (!payloads.length) {
-      setError("Respondé al menos una pregunta antes de enviar.");
-      return;
-    }
-
-    const requiredQuestions = questions.filter(q => q.required);
-    const missingRequired = requiredQuestions.some(q => !answers[q.id] || answers[q.id] === "");
+    const requiredQuestions = questions.filter((q) => q.required);
+    const missingRequired = requiredQuestions.some(
+      (q) => answers[q.id] === undefined || answers[q.id] === "" || answers[q.id] === null
+    );
 
     if (missingRequired) {
       setError("Por favor, respondé todas las preguntas obligatorias (*).");
       return;
     }
 
+    const respuestas = questions
+      .filter((q) => answers[q.id] !== undefined && answers[q.id] !== "" && answers[q.id] !== null)
+      .map((q) => ({
+        question: q.id,
+        response: answers[q.id],
+      }));
+
+    if (!respuestas.length) {
+      setError("Respondé al menos una pregunta antes de enviar.");
+      return;
+    }
+
     setSaving(true);
     try {
-      await Promise.all(payloads.map((p) => api.post("surveys/answers/", p)));
+      await api.post(`surveys/${id}/responder/`, { respuestas });
       setSuccess("Tus respuestas se guardaron correctamente 🙌");
       setAnswers({});
-
+      setDone(true);
     } catch (e) {
       console.error(e);
-      const errorDetail = e.response?.data ? JSON.stringify(e.response.data) : "No se pudieron guardar las respuestas.";
-      setError(`Error al guardar: ${errorDetail}`);
+      const detail = e.response?.data?.detail;
+      const faltan = e.response?.data?.preguntas;
+      if (detail && faltan) {
+        setError(`${detail} (preguntas: ${faltan.join(", ")})`);
+      } else {
+        setError(detail || "No se pudieron guardar las respuestas.");
+      }
     } finally {
       setSaving(false);
     }
@@ -151,32 +158,35 @@ export default function SurveyDetailPage() {
   if (!survey)
     return <div style={{ padding: 24 }}>No se encontró la encuesta.</div>;
 
-  return (
+    return (
     <div style={{ maxWidth: 800, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1 style={{ marginBottom: 8, fontSize: "2rem" }}>{survey.title}</h1>
+      <h1 style={{ marginBottom: 8, fontSize: "2rem", color: "#111827" }}>
+        {survey.title}
+      </h1>
 
       {survey.description && (
-        <p style={{ marginBottom: 16, color: "#4b5563" }}>
+        <p style={{ marginBottom: 16, color: "#4b5563", whiteSpace: "pre-wrap" }}>
           {survey.description}
         </p>
       )}
 
-      {IsAdminOrManager&& (
-        <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
+      {IsAdminOrManager && (
+        <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
           {/* Botón de Resultados */}
           <button
             type="button"
             className="auth-btn"
-            style={{ maxWidth: 220, background: '#10b981', borderColor: '#10b981' }}
+            style={{ maxWidth: 220, background: "#10b981", borderColor: "#10b981" }}
             onClick={() => nav(`/reports/surveys/${survey.id}`)}
           >
             Ver resultados
           </button>
-          {/* ✅ BOTÓN DE ASIGNACIÓN */}
+
+          {/* Botón de Asignación */}
           <button
             type="button"
             className="auth-btn"
-            style={{ maxWidth: 220, background: '#3b82f6', borderColor: '#3b82f6' }}
+            style={{ maxWidth: 220, background: "#3b82f6", borderColor: "#3b82f6" }}
             onClick={() => nav(`/surveys/${survey.id}/assign`)}
           >
             Asignar encuesta
@@ -184,19 +194,23 @@ export default function SurveyDetailPage() {
         </div>
       )}
 
-
       {success && (
         <div style={{ marginBottom: 16, color: "#16a34a" }}>
           {success}
         </div>
       )}
+
       {error && (
         <div style={{ marginBottom: 16, color: "#dc2626" }}>
           {error}
         </div>
       )}
 
-      {questions.length === 0 ? (
+      {done ? (
+        <p style={{ color: "#16a34a", marginTop: "1rem" }}>
+          Ya enviaste tus respuestas a esta encuesta. ¡Gracias!
+        </p>
+      ) : questions.length === 0 ? (
         <p style={{ color: "#4b5563", marginTop: "1rem" }}>
           Esta encuesta todavía no tiene preguntas.
         </p>

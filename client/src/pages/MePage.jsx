@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/api";
 
+
 export default function MePage() {
   const [perfil, setPerfil] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,7 +83,7 @@ export default function MePage() {
 
   return (
     <div style={{ maxWidth: 800, margin: "0 auto" }}>
-      <h1
+          <h1
         style={{
           fontSize: 24,
           margin: 0,
@@ -132,17 +133,10 @@ export default function MePage() {
               <InfoRow label="Nombre" value={perfil.nombre || "-"} />
               <InfoRow label="Apellido" value={perfil.apellido || "-"} />
               <InfoRow label="Correo" value={perfil.correo || "-"} />
-              <InfoRow
-                label="Departamento"
-                value={
-                  perfil.id_departamento_data?.nombre_departamento || "-"
-                }
-              />
-              <InfoRow
-                label="Rol"
-                value={perfil.id_rol_data?.nombre_rol || "-"}
-              />
-              <InfoRow label="Puesto" value={perfil.puesto || "-"} />
+              <InfoRow label="Documento" value={perfil.documento || "-"} />
+              <InfoRow label="Departamento" value={perfil.departamento_nombre || "-"} />
+              <InfoRow label="Sección" value={perfil.seccion_nombre || "-"} />
+              <InfoRow label="Rol" value={perfil.rol_nombre || "-"} />
             </dl>
           </div>
 

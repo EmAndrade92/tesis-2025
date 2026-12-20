@@ -1,16 +1,22 @@
 // client/src/api/surveys.api.js
-import api from "./api";
+import apiClient from "./apiClient";
 
 // LISTAR todas las encuestas
-export const getAllSurveys = () => api.get("surveys/surveys/");
+export const getAllSurveys = () =>
+  apiClient.get("/api/surveys/");
 
 // OBTENER una encuesta
-export const getSurvey = (id) => api.get(`surveys/surveys/${id}/`);
+export const getSurvey = (id) =>
+  apiClient.get(`/api/surveys/${id}/`);
 
 // CREAR encuesta
-export const createSurvey = (survey) => api.post("surveys/surveys/", survey);
+export const createSurvey = (survey) =>
+  apiClient.post("/api/surveys/", survey);
 
-// (Opcional, para más adelante)
-export const deleteSurvey = (id) => api.delete(`surveys/surveys/${id}/`);
+// ELIMINAR encuesta
+export const deleteSurvey = (id) =>
+  apiClient.delete(`/api/surveys/${id}/`);
+
+// ACTUALIZAR encuesta
 export const updateSurvey = (id, survey) =>
-  api.put(`surveys/surveys/${id}/`, survey);
+  apiClient.put(`/api/surveys/${id}/`, survey);

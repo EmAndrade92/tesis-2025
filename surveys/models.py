@@ -65,6 +65,36 @@ class Answer(models.Model):
     def __str__(self):
         return f"Respuesta a {self.question.text[:20]} por {self.user.username}"
 
+# ✅ MODELO DE ASIGNACIÓN: AHORA ES UN MODELO TOP-LEVEL
+class SurveyRecipient(models.Model):
+    survey = models.ForeignKey(
+        Survey,
+        on_delete=models.CASCADE,
+        related_name="recipients"
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="received_surveys"
+    )
+
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    completed = models.BooleanField(default=False)
+
+    completed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        unique_together = ("survey", "user")
+
+    def __str__(self):
+ 
+       return f"{self.user.username} - {self.survey.title}"
+
 
 # ✅ MODELO DE ASIGNACIÓN: AHORA ES UN MODELO TOP-LEVEL
 class SurveyAssignment(models.Model):

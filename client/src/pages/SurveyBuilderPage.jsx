@@ -75,78 +75,61 @@ export default function SurveyBuilderPage() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErr("");
-    setSuccess("");
+  e.preventDefault();
+  setErr("");
+  setSuccess("");
 
-    if (!title.trim()) {
-      setErr("La encuesta necesita un título.");
-      return;
-    }
+  if (!title.trim()) {
+    setErr("La encuesta necesita un título.");
+    return;
+  }
 
-    const validQuestions = questions.filter((q) => q.text.trim() !== "");
+  const validQuestions = questions.filter((q) => q.text.trim() !== "");
 
-    if (!validQuestions.length) {
-      setErr("Agregá al menos una pregunta con texto.");
-      return;
-    }
+  if (!validQuestions.length) {
+    setErr("Agregá al menos una pregunta.");
+    return;
+  }
 
-    setSaving(true);
-    try {
-      // 1) Crear la encuesta
-      const { data: survey } = await createSurvey({
-        title,
-        description,
-        status: true, // activa
-      });
+  setSaving(true);
 
-      // 2) Crear cada pregunta asociada
-      await Promise.all(
-        validQuestions.map((q) => {
-          // Tipos que REQUIEREN el campo 'choices'
-          const typesThatNeedChoices = [
-            "choice",
-            "multi",
-            "dropdown",
-            "rank",
-            "matrix",
-          ];
+  try {
+  // 1. Crear encuesta
+  const { data: survey } = await createSurvey({
+    title,
+    description,
+  });
 
-          const choicesToSend = typesThatNeedChoices.includes(q.question_type)
-            ? q.choices.filter((c) => c.trim() !== "").join(";")
-            : null;
+  // 2. Crear preguntas
+  for (const q of validQuestions) {
+    const typesThatNeedChoices = ["choice", "multi", "dropdown"];
 
-          return api.post("surveys/questions/", {
-            survey: survey.id,
-            text: q.text,
-            question_type: q.question_type,
-            required: q.required,
-            choices: choicesToSend,
-          });
-        })
-      );
+    const choicesToSend = typesThatNeedChoices.includes(q.question_type)
+      ? q.choices.filter((c) => c.trim() !== "").join(";")
+      : null;
 
-      setSuccess("Encuesta creada correctamente 🙌");
+    await api.post("questions/", {
+      survey: survey.id,
+      text: q.text,
+      question_type: q.question_type,
+      required: q.required,
+      choices: choicesToSend,
+    });
+  }
 
-      // Limpiar formulario
-      setTitle("");
-      setDescription("");
-      setQuestions([
-        {
-          id: 1,
-          text: "",
-          question_type: "text",
-          required: true,
-          choices: [],
-        },
-      ]);
-    } catch (e) {
-      console.error(e);
-      setErr("No se pudo crear la encuesta.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  navigate("/surveys", {
+  state: {
+    successMessage: `✅ Encuesta "${title}" creada correctamente`,
+  }
+});
+
+} catch (e) {
+  console.error(e);
+  setErr("No se pudo crear la encuesta.");
+} finally {
+    setSaving(false);
+  }
+};
 
   return (
     <div style={{ maxWidth: 1000, margin: "0 auto" }}>

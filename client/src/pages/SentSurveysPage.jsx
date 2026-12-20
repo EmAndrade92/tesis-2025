@@ -5,33 +5,35 @@ import { useAuth } from "../context/AuthContext";
 
 export default function SentSurveysPage() {
   const { user } = useAuth();
+  const esAdmin =
+    (user?.rol || "").toLowerCase().startsWith("admin") ||
+    user?.isSuperuser === true ||
+    user?.is_superuser === true;
 
-  const [surveys, setSurveys] = useState([]);
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const [search, setSearch] = useState("");
 
-  const IsAdminOrManager=
-    (user?.rol && user.rol.toLowerCase() === "admin") ||
-    user?.is_superuser ||
-    user?.isSuperuser;
+  const [fEncuesta, setFEncuesta] = useState("");
+  const [fUsuario, setFUsuario] = useState("");
+  const [fDepto, setFDepto] = useState("");
+  const [fRol, setFRol] = useState("");
+  const [fSeccion, setFSeccion] = useState("");
 
   useEffect(() => {
-    if (!IsAdminOrManager) return;
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [IsAdminOrManager]);
+    if (!esAdmin) {
+      setLoading(false);
+      return;
+    }
+    load();
+  }, [esAdmin]);
 
-  async function loadData() {
-    setErr("");
+  async function load() {
     setLoading(true);
+    setErr("");
     try {
-      const res = await api.get("surveys/surveys/");
-      const list = Array.isArray(res.data) ? res.data : [];
-
-      // Tomamos como "enviadas" las encuestas activas (status = true)
-      const sent = list.filter((s) => s.status === true || s.status === "active");
-      setSurveys(sent);
+      const res = await api.get("recipients/");
+      setItems(Array.isArray(res.data) ? res.data : []);
     } catch (e) {
       console.error(e);
       setErr("No se pudieron cargar las encuestas enviadas.");
@@ -40,111 +42,126 @@ export default function SentSurveysPage() {
     }
   }
 
-  if (!IsAdminOrManager) {
+  const opciones = (campo) =>
+    [...new Set(items.map((r) => r[campo]).filter((v) => v && v !== "-"))].sort();
+
+  const coincide = (valor, filtro) =>
+    !filtro || (valor || "").toLowerCase().includes(filtro.toLowerCase());
+
+  const filtrados = items.filter(
+    (r) =>
+      coincide(r.survey_title, fEncuesta) &&
+      coincide(r.usuario_nombre, fUsuario) &&
+      (!fDepto || r.departamento === fDepto) &&
+      (!fRol || r.rol === fRol) &&
+      (!fSeccion || r.seccion === fSeccion)
+  );
+
+  const inputStyle = {
+    padding: "6px 10px",
+    borderRadius: 8,
+    border: "1px solid #d1d5db",
+    fontSize: 13,
+    background: "#ffffff",
+    color: "#111827",
+    minWidth: 150,
+  };
+
+  const thStyle = {
+    textAlign: "left",
+    padding: "8px 10px",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    color: "#6b7280",
+    fontWeight: 600,
+  };
+
+  const tdStyle = {
+    padding: "8px 10px",
+    fontSize: 13,
+    color: "#111827",
+  };
+
+  if (!esAdmin) {
     return (
-      <div style={{ padding: 24 }}>
-        Solo los usuarios administradores pueden ver las encuestas enviadas.
+      <div style={{ padding: 24, color: "#111827" }}>
+        Esta sección es solo para administradores.
       </div>
     );
   }
 
-  const formatDate = (iso) => {
-    if (!iso) return "-";
-    try {
-      return new Date(iso).toLocaleDateString("es-AR");
-    } catch {
-      return iso;
-    }
-  };
-
-  const filtered = surveys.filter((s) => {
-    const text = `${s.title || ""} ${s.description || ""}`.toLowerCase();
-    return text.includes(search.toLowerCase());
-  });
-
   return (
-    <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-      <h1
-        style={{
-          fontSize: 24,
-          marginTop: 0,
-          marginBottom: 8,
-          fontWeight: 700,
-          color: "#111827",
-        }}
-      >
+    <div style={{ maxWidth: 1100, margin: "0 auto", padding: "2rem 1rem", color: "#111827" }}>
+      <h1 style={{ fontSize: 24, margin: "0 0 16px", fontWeight: 700, color: "#111827" }}>
         Encuestas enviadas
       </h1>
-      <p style={{ color: "#6b7280", marginBottom: 20 }}>
-        Listado de encuestas activas que fueron enviadas a los colaboradores.
-      </p>
 
-      <input
-        className="auth-input"
-        style={{ maxWidth: 260, marginBottom: 16 }}
-        placeholder="Buscar encuestas..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+        <input
+          style={inputStyle}
+          placeholder="Buscar encuesta..."
+          value={fEncuesta}
+          onChange={(e) => setFEncuesta(e.target.value)}
+        />
+        <input
+          style={inputStyle}
+          placeholder="Buscar usuario..."
+          value={fUsuario}
+          onChange={(e) => setFUsuario(e.target.value)}
+        />
+        <select style={inputStyle} value={fDepto} onChange={(e) => setFDepto(e.target.value)}>
+          <option value="">Todos los departamentos</option>
+          {opciones("departamento").map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+        <select style={inputStyle} value={fRol} onChange={(e) => setFRol(e.target.value)}>
+          <option value="">Todos los roles</option>
+          {opciones("rol").map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+        <select style={inputStyle} value={fSeccion} onChange={(e) => setFSeccion(e.target.value)}>
+          <option value="">Todas las secciones</option>
+          {opciones("seccion").map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      </div>
 
-      {loading && <div>Cargando encuestas enviadas...</div>}
-      {err && <div style={{ color: "#dc2626", marginBottom: 12 }}>{err}</div>}
+      {loading && <div>Cargando...</div>}
+      {err && <div style={{ color: "#dc2626" }}>{err}</div>}
 
-      {!loading && !err && filtered.length === 0 && (
-        <div>No hay encuestas enviadas que coincidan con la búsqueda.</div>
-      )}
-
-      {!loading && !err && filtered.length > 0 && (
-        <div
-          style={{
-            borderRadius: 12,
-            border: "1px solid #e5e7eb",
-            overflow: "hidden",
-            background: "#ffffff",
-          }}
-        >
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead style={{ background: "#f9fafb" }}>
+      {!loading && !err && (
+        <table style={{ width: "100%", borderCollapse: "collapse", background: "#ffffff" }}>
+          <thead style={{ background: "#f9fafb" }}>
+            <tr>
+              <th style={thStyle}>Encuesta</th>
+              <th style={thStyle}>Usuario</th>
+              <th style={thStyle}>Departamento</th>
+              <th style={thStyle}>Rol</th>
+              <th style={thStyle}>Sección</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtrados.length === 0 && (
               <tr>
-                <th style={thStyle}>Encuesta</th>
-                <th style={thStyle}>Descripción</th>
-                <th style={thStyle}>Estado</th>
-                <th style={thStyle}>Creada</th>
+                <td style={tdStyle} colSpan={5}>No hay envíos con esos filtros.</td>
               </tr>
-            </thead>
-            <tbody>
-              {filtered.map((s) => (
-                <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                  <td style={tdStyle}>{s.title}</td>
-                  <td style={tdStyle}>
-                    {s.description || "Sin descripción"}
-                  </td>
-                  <td style={tdStyle}>
-                    {s.status ? "Activa" : "Borrador / Inactiva"}
-                  </td>
-                  <td style={tdStyle}>{formatDate(s.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            )}
+            {filtrados.map((r) => (
+              <tr key={r.id} style={{ borderTop: "1px solid #e5e7eb" }}>
+                <td style={tdStyle}>{r.survey_title}</td>
+                <td style={tdStyle}>{r.usuario_nombre}</td>
+                <td style={tdStyle}>{r.departamento}</td>
+                <td style={tdStyle}>{r.rol}</td>
+                <td style={tdStyle}>{r.seccion}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </div>
   );
 }
-
-const thStyle = {
-  textAlign: "left",
-  padding: "10px 16px",
-  fontSize: 12,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  color: "#6b7280",
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  padding: "10px 16px",
-  fontSize: 14,
-  color: "#111827",
-};

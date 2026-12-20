@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger(__name__)
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.utils.encoding import force_bytes, force_str
@@ -5,7 +8,7 @@ from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.core.mail import send_mail
 from django.conf import settings
 
-
+from rest_framework.permissions import AllowAny
 from django.contrib.auth.models import User
 from rest_framework import status, viewsets, permissions
 from rest_framework.views import APIView
@@ -14,10 +17,12 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
+from accounts.permissions import EsAdmin
 
 from .serializers import (
     RolSerializer,
     DepartamentoSerializer,
+    SeccionSerializer,  
     NominaSerializer,
     UsuarioSerializer,
     ActivityLogSerializer,
@@ -27,11 +32,13 @@ from .serializers import (
     UserAuthSerializer,
     MyTokenObtainPairSerializer,  # JWT custom
     RegisterSerializer,           # Registro de usuarios
+    AdminRegisterSerializer,        # Registro de usuarios por administrador
 )
 
 from .models import (
     Rol,
     Departamento,
+    Seccion,
     Nomina,
     Usuario,
     ActivityLog,
@@ -45,7 +52,7 @@ from .models import (
 # ----------------------------------------------------------------------
 
 
-class IsAuthenticated(permissions.BasePermission):
+class IsAuthenticatedCustom(permissions.BasePermission):
     """
     Permiso simple: solo usuarios autenticados.
     (Ojo: esto NO es el mismo que rest_framework.permissions.IsAuthenticated,
@@ -69,44 +76,19 @@ class IsSuperUserOrReadOnly(permissions.BasePermission):
 
 
 class IsApproved(permissions.BasePermission):
-    """
-    Solo usuarios cuyo perfil de negocio (Usuario) está aprobado.
-    """
-
     def has_permission(self, request, view):
         user = getattr(request, "user", None)
         if not user or not user.is_authenticated:
             return False
 
-        biz = getattr(user, "biz", None)
-        if not biz:
+        from .models import Usuario
+
+        try:
+            biz = Usuario.objects.get(user=user)
+        except Usuario.DoesNotExist:
             return False
 
         return biz.is_approved
-
-
-class IsAdminOrManager(permissions.BasePermission):
-    """
-    Permite acceso a:
-    - superusers
-    - staff
-    - usuarios con rol 'admin' o 'manager'
-    """
-
-    def has_permission(self, request, view):
-        user = getattr(request, "user", None)
-        if not user or not user.is_authenticated:
-            return False
-
-        if user.is_superuser or user.is_staff:
-            return True
-
-        biz = getattr(user, "biz", None)
-        if not biz or not biz.id_rol:
-            return False
-
-        nombre_rol = (biz.id_rol.nombre_rol or "").lower()
-        return nombre_rol in ("admin", "manager")
 
 
 class IsSelfOrAdmin(permissions.BasePermission):
@@ -145,7 +127,7 @@ class RolViewSet(viewsets.ModelViewSet):
     queryset = Rol.objects.all()
     serializer_class = RolSerializer
     # ✅ CORREGIDO: Usamos IsAdminOrManager para permitir a los administradores del negocio acceder
-    permission_classes = [IsAdminOrManager] 
+    permission_classes = [EsAdmin] 
 
 
 class DepartamentoViewSet(viewsets.ModelViewSet):
@@ -153,14 +135,30 @@ class DepartamentoViewSet(viewsets.ModelViewSet):
     queryset = Departamento.objects.all()
     serializer_class = DepartamentoSerializer
     # ✅ CORREGIDO: Usamos IsAdminOrManager en lugar del filtro IsApproved/IsAuthenticated
-    permission_classes = [IsAdminOrManager]
+    permission_classes = [EsAdmin]
 
+class SeccionViewSet(viewsets.ModelViewSet):
+
+    serializer_class = SeccionSerializer
+    permission_classes = [EsAdmin]
+    def get_queryset(self):
+
+        queryset = Seccion.objects.all()
+
+        departamento_id = self.request.query_params.get("departamento")
+
+        if departamento_id:
+            queryset = queryset.filter(
+                departamento_id=departamento_id
+            )
+
+        return queryset
 
 class NominaViewSet(viewsets.ModelViewSet):
     # ... (código sin cambios)
     queryset = Nomina.objects.all()
     serializer_class = NominaSerializer
-    permission_classes = [IsAuthenticated, IsApproved]
+    permission_classes = [EsAdmin]
 
 
 # ----------------------------------------------------------------------
@@ -343,7 +341,8 @@ class UsuarioViewSet(viewsets.ModelViewSet):
 
         id_departamento = request.data.get("id_departamento", None)
         id_rol = request.data.get("id_rol", None)
-
+        id_seccion = request.data.get("id_seccion", None)
+        
         # ---- Departamento ----
         if id_departamento is not None:
             if id_departamento in ("", 0, "0", None, False):
@@ -372,21 +371,43 @@ class UsuarioViewSet(viewsets.ModelViewSet):
                         {"detail": "Rol no encontrado."},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
+        # ---- Sección ----
+            if id_seccion is not None:
+
+                if id_seccion in ("", 0, "0", None, False):
+                    usuario.id_seccion = None
+
+                else:
+                    try:
+                        seccion = Seccion.objects.get(pk=id_seccion)
+                        usuario.id_seccion = seccion
+                    except Seccion.DoesNotExist:
+                        return Response(
+                 {"detail": "Sección no encontrada."},
+                status=status.HTTP_400_BAD_REQUEST,
+                 )        
+
 
         usuario.save()
 
         # opcional: registrar en el historial
         ActivityLog.objects.create(
-            user=request.user,
-            action="usuario_rol_depto_editado",
-            meta={
-                "usuario_id": usuario.id_usuario,
-                "id_rol": usuario.id_rol.id if usuario.id_rol else None,
-                "id_departamento": usuario.id_departamento.id
-                if usuario.id_departamento
-                else None,
-            },
-        )
+    user=request.user,
+    action="usuario_rol_depto_editado",
+    meta={
+        "usuario_id": usuario.id_usuario,
+        "id_rol": (
+            usuario.id_rol.id_rol
+            if usuario.id_rol
+            else None
+        ),
+        "id_departamento": (
+            usuario.id_departamento.id_departamento
+            if usuario.id_departamento
+            else None
+        ),
+    },
+)
 
         serializer = self.get_serializer(usuario)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -467,6 +488,16 @@ class RegisterView(APIView):
             UsuarioSerializer(usuario).data, status=status.HTTP_201_CREATED
         )
 
+class AdminRegisterView(APIView):
+    permission_classes = [EsAdmin]
+
+    def post(self, request):
+        serializer = AdminRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        usuario = serializer.save()
+        usuario.is_approved = True  # lo crea un admin, ya queda aprobado
+        usuario.save(update_fields=["is_approved"])
+        return Response(UsuarioSerializer(usuario).data, status=status.HTTP_201_CREATED)
 class PasswordResetRequestView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -532,7 +563,7 @@ class PasswordResetRequestView(APIView):
                 fail_silently=False,
             )
         except Exception as e:
-            print("Error enviando mail de password reset:", e)
+            logger.exception("Error enviando mail de password reset")
             return Response(
                 {
                     "detail": "No se pudo enviar el correo de recuperación. Revisá la configuración de correo del servidor."

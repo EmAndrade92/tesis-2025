@@ -1,16 +1,23 @@
+# Entorno virtual y caché de Python
+venv/
+.venv/
 __pycache__/
 *.pyc
-.venv/
-venv/
-.env
+
+# Base de datos local (puede tener datos reales de personas)
 db.sqlite3
-media/
-staticfiles/
+
+# Dependencias de Node
+node_modules/
 client/node_modules/
 client/dist/
-client/.env
-.vscode/
-.DS_Store
-Thumbs.db
-imports/
-node_modules/
+
+# Configuración local y secretos
+.env
+*.env
+
+# Archivos de Visual Studio
+.vs/
+
+# Archivos estáticos generados en producción
+staticfiles/

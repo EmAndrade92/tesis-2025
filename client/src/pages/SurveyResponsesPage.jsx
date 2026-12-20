@@ -46,9 +46,9 @@ export default function SurveyResponsesPage() {
       const [surveyRes, questionsRes, answersRes, usuariosRes, rolesRes, deptosRes] =
         await Promise.all([
           getSurvey(id),
-          api.get(`surveys/surveys/${id}/questions/`),
+          api.get(`surveys/${id}/questions/`),
           // ✅ 2. PASAR LOS FILTROS AL BACKEND
-          api.get(`surveys/answers/?survey_id=${id}&rol_id=${selectedRol}&departamento_id=${selectedDepto}`),
+          api.get(`answers/?survey_id=${id}&rol_id=${selectedRol}&departamento_id=${selectedDepto}`),
           api.get("accounts/usuarios/"),
           getRoles(), 
           getDepartamentos(),

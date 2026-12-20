@@ -1,5 +1,5 @@
 # django_encuestas_api/urls.py (proyecto)
-
+from surveys.reports_views import ResumenReportesView
 from django.contrib import admin
 from django.urls import path, include
 from django.shortcuts import redirect 
@@ -11,6 +11,7 @@ from rest_framework.documentation import include_docs_urls
 from accounts.views import (
     MyTokenObtainPairView,
     RegisterView,
+    AdminRegisterView,
     PasswordResetRequestView,
     PasswordResetConfirmView,
     ChangePasswordView,
@@ -25,9 +26,9 @@ def home(request):
 
 urlpatterns = [
     # -----------------------------HOME--------------------------------
-    path ("", home),
-    # ----------------------------- ADMIN -----------------------------
+    path("", home),
 
+    # ----------------------------- ADMIN -----------------------------
     path("admin/", admin.site.urls),
 
     # ----------------------------- AUTH / REGISTRO -------------------
@@ -38,6 +39,7 @@ urlpatterns = [
         name="token_refresh",
     ),
     path("api/auth/register/", RegisterView.as_view(), name="register"),
+    path("api/auth/admin-register/", AdminRegisterView.as_view(), name="admin_register"),
     path(
         "api/auth/password-reset/",
         PasswordResetRequestView.as_view(),
@@ -48,10 +50,18 @@ urlpatterns = [
         PasswordResetConfirmView.as_view(),
         name="password_reset_confirm",
     ),
+    path(
+        "api/auth/change-password/",
+        ChangePasswordView.as_view(),
+        name="change_password",
+    ),
 
     # ----------------------------- APPS ------------------------------
     path("api/accounts/", include("accounts.urls")),
-    path("api/surveys/", include("surveys.urls")),
+    path("api/", include("surveys.urls")),
+
+    # ----------------------------- REPORTES --------------------------
+    path("api/reports/resumen/", ResumenReportesView.as_view(), name="reports_resumen"),
 
     # ----------------------------- DOCS ------------------------------
     path(
@@ -64,11 +74,4 @@ urlpatterns = [
         name="openapi-schema",
     ),
     path("docs/", include_docs_urls(title="Survey API")),
-
-        path(
-        "api/auth/change-password/",
-        ChangePasswordView.as_view(),
-        name="change_password",
-    ),
-
 ]

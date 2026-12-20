@@ -14,6 +14,7 @@ export function SurveysList() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [search, setSearch] = useState("");
+  const [misIds, setMisIds] = useState(new Set());
 
   const IsAdminOrManager=
     (user?.rol && user.rol.toLowerCase() === "admin") ||
@@ -29,58 +30,26 @@ export function SurveysList() {
     loadSurveys();
   }, [IsAdminOrManager]); // Recargar si el estado de admin cambia
 
-  async function loadSurveys() {
-    setErr("");
-    setLoading(true);
+    async function loadSurveys() {
     try {
-      // Obtenemos todas las encuestas. El SurveySerializer de Django incluye el campo 'assignments'.
-      const res = await api.get("surveys/surveys/");
+      const res = await api.get("surveys/");
       setSurveys(Array.isArray(res.data) ? res.data : []);
+
+      // Los empleados solo ven las encuestas de sus destinatarios
+      if (!IsAdminOrManager) {
+        const rec = await api.get("recipients/");
+        const ids = new Set(
+          (Array.isArray(rec.data) ? rec.data : []).map((r) => r.survey)
+        );
+        setMisIds(ids);
+      }
     } catch (e) {
-      console.error(e);
+      console.error("ERROR SURVEYS:", e.response?.data);
       setErr("No se pudieron cargar las encuestas.");
     } finally {
       setLoading(false);
     }
   }
-
-  // --- Lógica Central de Filtrado de Visibilidad (Asignación) ---
-  const isAssignedToUser = (survey) => {
-    // 1. ADMINS ven todas las encuestas
-    if (IsAdminOrManager) return true;
-
-    // 2. Si la encuesta está inactiva, no se muestra a nadie que no sea admin
-    if (!survey.status) {
-      return false;
-    }
-
-    // 3. CASO: Encuesta NO ASIGNADA (o asignaciones es un array vacío)
-    // Si no hay asignaciones, se asume que es PÚBLICA para usuarios autenticados, 
-    // siempre y cuando su status sea TRUE.
-    if (!survey.assignments || survey.assignments.length === 0) {
-        return true; 
-    }
-
-    // 4. CASO: Encuesta ASIGNADA (Filtrar por asignaciones)
-    return survey.assignments.some(assignment => {
-        // Asignación por Usuario Individual
-        if (assignment.assigned_user === currentAuthId) {
-            return true;
-        }
-
-        // Asignación por Rol (compara el nombre del Rol)
-        if (assignment.assigned_rol_data?.nombre_rol === currentRolName) {
-            return true;
-        }
-
-        // Asignación por Departamento (compara el nombre del Área/Departamento)
-        if (assignment.assigned_departamento_data?.nombre_area === currentDeptoName) {
-            return true;
-        }
-
-        return false;
-    });
-  };
   
   async function handleDeleteSurvey(id) {
     // ... (Lógica de eliminación mantenida)
@@ -90,11 +59,23 @@ export function SurveysList() {
     if (!confirmation) return;
 
     try {
-      await api.delete(`surveys/surveys/${id}/`);
+      await api.delete(`surveys/${id}/`);
       setSurveys((prev) => prev.filter((s) => s.id !== id));
     } catch (e) {
       console.error(e);
       alert("No se pudo eliminar la encuesta.");
+    }
+  }  
+
+    async function toggleStatus(s) {
+    try {
+      const res = await api.patch(`surveys/${s.id}/`, { status: !s.status });
+      setSurveys((prev) =>
+        prev.map((x) => (x.id === s.id ? { ...x, status: res.data.status } : x))
+      );
+    } catch (e) {
+      console.error(e);
+      alert("No se pudo cambiar el estado de la encuesta.");
     }
   }
 
@@ -107,8 +88,10 @@ export function SurveysList() {
     }
   };
 
-  // 1. Aplicar filtro de visibilidad (asignación)
-  const visibleSurveys = surveys.filter(isAssignedToUser);
+    // 1. Visibilidad: admin ve todo; el empleado solo sus encuestas activas
+    const visibleSurveys = IsAdminOrManager
+    ? surveys
+    : surveys.filter((s) => misIds.has(s.id) && s.status);
   
   // 2. Aplicar filtro de búsqueda
   const filtered = visibleSurveys.filter((s) => {
@@ -228,6 +211,55 @@ export function SurveysList() {
             </div>
 
             <div style={{ display: "flex", gap: 8 }}>
+              {/* Interruptor activar/desactivar (solo admin) */}
+              {IsAdminOrManager && (
+                <>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!!s.status}
+                    title={s.status ? "Desactivar encuesta" : "Activar encuesta"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleStatus(s);
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      width: 44,
+                      height: 24,
+                      padding: 2,
+                      borderRadius: 999,
+                      border: "none",
+                      cursor: "pointer",
+                      background: s.status ? "#16a34a" : "#cbd5e1",
+                      justifyContent: s.status ? "flex-end" : "flex-start",
+                      alignSelf: "center",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: "50%",
+                        background: "#ffffff",
+                        boxShadow: "0 1px 2px rgba(0,0,0,0.2)",
+                      }}
+                    />
+                  </button>
+                  <span
+                    style={{
+                      alignSelf: "center",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: s.status ? "#16a34a" : "#6b7280",
+                    }}
+                  >
+                    {s.status ? "Activa" : "Inactiva"}
+                  </span>
+                </>
+              )}
+
               {/* Botón Ver Encuesta */}
               <button
                 type="button"
@@ -245,7 +277,7 @@ export function SurveysList() {
                   navigate(`/surveys/${s.id}`);
                 }}
               >
-                Ver encuesta
+                Ver 
               </button>
 
               {IsAdminOrManager&& (

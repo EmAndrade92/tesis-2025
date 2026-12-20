@@ -26,9 +26,9 @@ export default function AdminSurveyResponsesPage() {
       setLoading(true);
       try {
         const [surveysRes, questionsRes, answersRes] = await Promise.all([
-          api.get("surveys/surveys/"),
-          api.get("surveys/questions/"),
-          api.get("surveys/answers/"),
+          api.get("surveys/"),
+          api.get("questions/"),
+          api.get("answers/"),
         ]);
 
         if (cancelled) return;

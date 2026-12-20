@@ -12,9 +12,6 @@ export default function RegisterPage() {
     apellido: "",
     correo: "",
     documento: "",
-    id_rol: "",
-    id_nomina: "",
-    id_departamento: "",
   });
 
   const [err, setErr] = useState("");
@@ -22,15 +19,32 @@ export default function RegisterPage() {
 
   function handleChange(e) {
     const { name, value } = e.target;
-    setForm((f) => ({ ...f, [name]: value }));
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   }
 
   async function onSubmit(e) {
     e.preventDefault();
+
     setErr("");
     setSuccess("");
 
-    // Armamos el payload para el serializer de Django
+    // Validaciones básicas
+    if (
+      !form.username ||
+      !form.password ||
+      !form.nombre ||
+      !form.apellido ||
+      !form.correo ||
+      !form.documento
+    ) {
+      setErr("Todos los campos son obligatorios.");
+      return;
+    }
+
     const payload = {
       username: form.username,
       password: form.password,
@@ -38,20 +52,24 @@ export default function RegisterPage() {
       apellido: form.apellido,
       correo: form.correo,
       documento: form.documento,
-      id_rol: form.id_rol ? Number(form.id_rol) : null,
-      id_nomina: form.id_nomina ? Number(form.id_nomina) : null,
-      id_departamento: form.id_departamento ? Number(form.id_departamento) : null,
     };
 
     try {
       await api.post("/auth/register/", payload);
-      setSuccess("Tu cuenta fue creada. Queda pendiente de aprobación.");
-      // Opcional: después de un ratito volvemos al login
-      setTimeout(() => nav("/login"), 2000);
+
+      setSuccess(
+        "Tu cuenta fue creada correctamente y quedó pendiente de aprobación."
+      );
+
+      setTimeout(() => {
+        nav("/login");
+      }, 2500);
+
     } catch (e) {
       console.error(e);
+
       const data = e?.response?.data;
-      // Tomamos mensajes del backend si vienen
+
       if (data) {
         const msgs = Object.values(data).flat().join(" ");
         setErr(msgs || "No se pudo registrar el usuario.");
@@ -66,8 +84,20 @@ export default function RegisterPage() {
       <form className="auth-card" onSubmit={onSubmit}>
         <h1>Crear cuenta</h1>
 
+        <p
+          style={{
+            marginBottom: "1.5rem",
+            color: "#6b7280",
+            fontSize: "0.95rem",
+          }}
+        >
+          Tu cuenta deberá ser aprobada por un administrador antes de poder
+          acceder al sistema.
+        </p>
+
         <div className="auth-field">
           <label>Usuario</label>
+
           <input
             className="auth-input"
             name="username"
@@ -78,6 +108,7 @@ export default function RegisterPage() {
 
         <div className="auth-field">
           <label>Contraseña</label>
+
           <input
             className="auth-input"
             type="password"
@@ -89,6 +120,7 @@ export default function RegisterPage() {
 
         <div className="auth-field">
           <label>Nombre</label>
+
           <input
             className="auth-input"
             name="nombre"
@@ -99,6 +131,7 @@ export default function RegisterPage() {
 
         <div className="auth-field">
           <label>Apellido</label>
+
           <input
             className="auth-input"
             name="apellido"
@@ -108,7 +141,8 @@ export default function RegisterPage() {
         </div>
 
         <div className="auth-field">
-          <label>Correo</label>
+          <label>Correo electrónico</label>
+
           <input
             className="auth-input"
             type="email"
@@ -119,7 +153,8 @@ export default function RegisterPage() {
         </div>
 
         <div className="auth-field">
-          <label>Documento (opcional)</label>
+          <label>DNI / Documento</label>
+
           <input
             className="auth-input"
             name="documento"
@@ -128,41 +163,8 @@ export default function RegisterPage() {
           />
         </div>
 
-        {/* Campos de IDs para rol / nómina / depto (opcional, por ahora números) */}
-        <div className="auth-field">
-          <label>ID Rol (opcional)</label>
-          <input
-            className="auth-input"
-            name="id_rol"
-            value={form.id_rol}
-            onChange={handleChange}
-            placeholder="p. ej. 1"
-          />
-        </div>
-
-        <div className="auth-field">
-          <label>ID Nómina (opcional)</label>
-          <input
-            className="auth-input"
-            name="id_nomina"
-            value={form.id_nomina}
-            onChange={handleChange}
-            placeholder="p. ej. 1"
-          />
-        </div>
-
-        <div className="auth-field">
-          <label>ID Departamento (opcional)</label>
-          <input
-            className="auth-input"
-            name="id_departamento"
-            value={form.id_departamento}
-            onChange={handleChange}
-            placeholder="p. ej. 1"
-          />
-        </div>
-
         {err && <div className="auth-error">{err}</div>}
+
         {success && <div className="auth-success">{success}</div>}
 
         <button className="auth-btn" type="submit">

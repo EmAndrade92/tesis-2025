@@ -3,7 +3,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
-
+import { useAuth } from "./context/AuthContext";
 // ===================================
 // Páginas Públicas
 // ===================================
@@ -22,6 +22,7 @@ import SurveyDetailPage from "./pages/SurveyDetailPage.jsx";
 import SurveyBuilderPage from "./pages/SurveyBuilderPage.jsx";
 import SurveyAssignmentPage from "./pages/SurveyAssignmentPage.jsx"; // Para asignar encuestas
 import SentSurveysPage from "./pages/SentSurveysPage.jsx"; // Encuestas enviadas
+import MisEncuestasPage from "./pages/MisEncuestasPage.jsx";
 
 // ===================================
 // Páginas de Administración y Reportes
@@ -34,6 +35,30 @@ import AdminReferenceManagementPage from "./pages/AdminReferenceManagementPage.j
 import ReportsPage from "./pages/ReportsPage.jsx"; // Reportes generales
 import SurveyReportPage from "./pages/SurveyReportPage.jsx"; // Reporte visual de UNA encuesta
 
+function esAdmin(user) {
+  return (
+    (user?.rol || "").toLowerCase().startsWith("admin") ||
+    user?.isSuperuser === true ||
+    user?.is_superuser === true
+  );
+}
+
+// Admin: va a la lista de encuestas. Empleado: va a "Mis encuestas".
+function SurveysIndex() {
+  const { user } = useAuth();
+  return esAdmin(user) ? <SurveysPage /> : <Navigate to="/surveys/mine" replace />;
+}
+
+// Admin: redirige a la lista. Empleado: Inicio vacío por ahora.
+function HomeIndex() {
+  const { user } = useAuth();
+  if (esAdmin(user)) return <Navigate to="/surveys" replace />;
+  return (
+    <div style={{ padding: 24 }}>
+      <h2>Inicio</h2>
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -56,12 +81,12 @@ export default function App() {
           {/* =================================== */}
 
           {/* HOME (redirige a /surveys) */}
-          <Route
+                    <Route
             path="/"
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <Navigate to="/surveys" replace />
+                  <HomeIndex />
                 </AppLayout>
               </ProtectedRoute>
             }
@@ -80,17 +105,17 @@ export default function App() {
           />
 
           {/* ENCUESTAS: LISTA */}
-          <Route
+                    <Route
             path="/surveys"
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <SurveysPage />
+                  <SurveysIndex />
                 </AppLayout>
               </ProtectedRoute>
             }
           />
-
+            
           {/* ENCUESTAS: CREAR */}
           <Route
             path="/surveys/new"
@@ -110,6 +135,17 @@ export default function App() {
               <ProtectedRoute>
                 <AppLayout>
                   <SentSurveysPage />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+                    {/* ENCUESTAS: MIS ENCUESTAS (para cualquier usuario logueado) */}
+          <Route
+            path="/surveys/mine"
+            element={
+              <ProtectedRoute>
+                <AppLayout>
+                  <MisEncuestasPage />
                 </AppLayout>
               </ProtectedRoute>
             }

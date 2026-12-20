@@ -29,8 +29,8 @@ export default function SurveyResultsPage() {
       try {
         const [surveyRes, questionsRes, answersRes] = await Promise.all([
           getSurvey(id),
-          api.get(`surveys/surveys/${id}/questions/`),
-          api.get("surveys/answers/"),
+          api.get(`surveys/${id}/questions/`),
+          api.get("answers/"),
         ]);
 
         if (!alive) return;

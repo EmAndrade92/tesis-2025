@@ -1,5 +1,5 @@
-from rest_framework.permissions import BasePermission, SAFE_METHODS
-from accounts.models import Usuario
+from rest_framework.permissions import BasePermission
+
 
 class IsApproved(BasePermission):
     """
@@ -19,45 +19,25 @@ class IsApproved(BasePermission):
         return biz.is_approved
 
 
-class IsAdminOrManager(BasePermission):
-    message = "Se requiere ser administrador o manager."
+def es_admin(user):
+    """Superusuario, o usuario aprobado cuyo rol empieza con 'admin'."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    biz = getattr(user, "biz", None)
+    return bool(
+        biz and biz.is_approved and biz.id_rol
+        and (biz.id_rol.nombre_rol or "").strip().lower().startswith("admin")
+    )
+
+class EsAdmin(BasePermission):
+    message = "Se requiere ser administrador."
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
-            return False
-
-        try:
-            usuario = Usuario.objects.get(user=request.user)
-            return (
-                usuario.id_rol
-                and usuario.id_rol.nombre_rol in ["Administrador", "Manager"]
-            )
-        except Usuario.DoesNotExist:
-            return False
+        return es_admin(request.user)
 
 
-class IsSelfOrAdmin(BasePermission):
-    """
-    Para vistas de detalle (retrieve/update):
-    - admin/manager puede ver/editar todo
-    - usuario normal solo su propio perfil (Usuario.user == request.user)
-    """
-
-    def has_object_permission(self, request, view, obj):
-        user = getattr(request, "user", None)
-        if not user or not user.is_authenticated:
-            return False
-
-        # Admin / manager
-        if user.is_superuser or user.is_staff:
-            return True
-
-        biz = getattr(user, "biz", None)
-        if biz and biz.id_rol:
-            nombre_rol = (biz.id_rol.nombre_rol or "").lower()
-            if nombre_rol in ("admin", "manager"):
-                return True
-
-        # Usuario normal: solo su propio registro Usuario
-        # obj es una instancia de Usuario
-        return getattr(obj, "user_id", None) == user.id
+class IsAdminOrManager(EsAdmin):
+    """Alias de EsAdmin, para no romper los imports existentes."""
+    pass
